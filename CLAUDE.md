@@ -47,3 +47,9 @@ npm run icons          # redraw public/icons/*.png
 
 ## Throw-control decisions (from playtesting)
 Curve flick with grab-and-throw. No touch offset under the finger. The ball leaves at the release angle of the swipe. Perspective-based aim was tried and rejected as unintuitive. Curve comes only from a one-circle binary wind-up, because curving from the swipe shape made near-straight swipes curve by accident. Current defaults: `gain` 2, `dirMs` 40, `curveDeg` 80, hit tilt threshold 50°, bottle 7 m away.
+
+You can use subagents.
+
+## pstack
+
+When a pstack skill is invoked (for example `/pstack:poteto-mode`), follow it completely, however small the task looks. Read the principle skill file for every principle you apply, copy the matching playbook's steps into a todo list, and run every step it requires.
