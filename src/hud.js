@@ -36,9 +36,14 @@ export function createHud({ onSip }) {
   joy.addEventListener('pointercancel', stickUp);
 
   $('drink').addEventListener('pointerdown', (e) => { e.preventDefault(); onSip(); });
+  // Space/Enter sip only while the DRINK button shows, and never take them from another focused control.
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); onSip(); }
+    const control = e.target.closest?.('button, input, select, textarea, a');
+    if ((e.code === 'Space' || e.code === 'Enter') && !$('drink').hidden && (!control || control.id === 'drink')) {
+      e.preventDefault();
+      onSip();
+    }
     keys.add(e.code);
   });
   addEventListener('keyup', (e) => keys.delete(e.code));

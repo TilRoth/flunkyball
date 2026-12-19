@@ -47,6 +47,15 @@ check(manifest.start === url && manifest.scope === url, 'manifest start_url and 
 check(manifest.icons.every((s) => s === 200), 'manifest icons load', manifest.icons.join(','));
 await shot(page, 'menu');
 
+// ---- Keyboard: Enter and Space activate a focused menu button ----
+for (const key of ['Enter', 'Space']) {
+  await page.evaluate(() => window.flunky.go('menu'));
+  await page.focus('#menu [data-go=training]');
+  await page.keyboard.press(key);
+  await page.waitForTimeout(200);
+  check(await page.evaluate(() => Array.isArray(window.flunky.mode?.results)), `${key} on a focused menu button opens it`);
+}
+
 // ---- Training: the prototype's throw ----
 await page.evaluate(() => window.flunky.go('training'));
 await page.waitForTimeout(300);
@@ -99,6 +108,9 @@ check(await page.locator('#drink').isHidden(), 'hotseat: no DRINK button while t
 await page.waitForFunction(() => ['race', 'missed'].includes(window.flunky.mode.state.phase), null, { timeout: 8000 });
 check(await page.evaluate(() => window.flunky.mode.state.phase) === 'race', 'hotseat: straight throw hits');
 check(await page.locator('#drink').isVisible(), 'hotseat: DRINK button shows once the bottle is hit');
+const sip0 = await page.evaluate(() => window.flunky.mode.state.teams[0].beers[0]);
+await page.keyboard.press('Space');
+check(await page.evaluate(() => window.flunky.mode.state.teams[0].beers[0]) < sip0, 'hotseat: Space sips in the race');
 const keyFor = { x: ['KeyA', 'KeyD'], z: ['KeyW', 'KeyS'] };
 const held = new Set();
 let mashes = 0;
