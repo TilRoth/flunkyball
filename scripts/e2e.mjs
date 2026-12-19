@@ -121,6 +121,8 @@ check(finalTurn && finalTurn.team === 1 - finalTurn.finisher && end.finisher ===
   'AI vs AI: the team that finished first gave the other a Rückwurf before the end',
   finalTurn ? `${['Blue', 'Red'][finalTurn.finisher]} finished, winner ${end.winner === null ? 'draw' : ['Blue', 'Red'][end.winner]}` : 'no final throw');
 await page.waitForTimeout(1500);
+const overText = await page.locator('#overText').textContent();
+check(overText === (end.winner === null ? 'Draw!' : `${['Blue', 'Red'][end.winner]} wins!`) && await page.locator('#over').isVisible(), 'AI vs AI: the over screen names the result', overText);
 await shot(page, 'over');
 
 // ---- Hotseat: human throw, human drinking, human runner steered with the keyboard ----
