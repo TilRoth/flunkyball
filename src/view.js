@@ -157,7 +157,11 @@ export function createView(canvas, overlay) {
 
     resize() {
       const w = innerWidth, h = innerHeight;
-      renderer.setSize(w, h, false);
+      // Size the canvases in pixels to the visible viewport. CSS 100vh is taller than it on phones
+      // with the address bar showing, which stretched the picture and drew the ball below the finger.
+      renderer.setSize(w, h);
+      overlay.style.width = `${w}px`;
+      overlay.style.height = `${h}px`;
       overlay.width = w * devicePixelRatio;
       overlay.height = h * devicePixelRatio;
       ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);

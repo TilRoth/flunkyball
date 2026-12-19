@@ -65,6 +65,14 @@ for (const key of ['Enter', 'Space']) {
   check(await page.evaluate(() => Array.isArray(window.flunky.mode?.results)), `${key} on a focused menu button opens it`);
 }
 
+// ---- The picture must match the visible viewport, or the held ball is drawn off the finger ----
+// Stand-in for a phone with the address bar showing: CSS 100vh taller than the visible viewport.
+const tall = await page.addStyleTag({ content: '#c, #overlay { height: 115vh; }' });
+await page.evaluate(() => dispatchEvent(new Event('resize')));
+const sizes = await page.evaluate(() => ['c', 'overlay'].map((id) => document.getElementById(id).getBoundingClientRect().height - innerHeight));
+check(sizes.every((d) => Math.abs(d) < 1), 'canvases fill exactly the visible viewport when 100vh is taller', `height - innerHeight: ${sizes.join(', ')} px`);
+await tall.evaluate((el) => el.remove());
+
 // ---- Training: the prototype's throw ----
 await page.evaluate(() => window.flunky.go('training'));
 await page.waitForTimeout(300);
