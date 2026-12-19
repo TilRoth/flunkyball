@@ -41,7 +41,10 @@ describe('turn flow', () => {
 
 describe('drinking', () => {
   it('only drinks during the own race, and the whole team drinks by default', () => {
-    let s = play(match(), { type: 'throw' }, { type: 'resolved', hit: true }, { type: 'sip', team: 0, n: 9 });
+    let s = play(match(), { type: 'throw' }, { type: 'sip', team: 0, n: 9 });
+    expect(s.teams[0].beers).toEqual([1, 1]);
+    expect(s.events).toEqual([]);
+    s = play(s, { type: 'resolved', hit: true }, { type: 'sip', team: 0, n: 9 });
     expect(s.teams[0].beers[0]).toBeCloseTo(0.9);
     expect(s.teams[0].beers[1]).toBeCloseTo(0.9);
     s = reduce(s, { type: 'sip', team: 1, n: 9 });
@@ -74,24 +77,6 @@ describe('drinking', () => {
 });
 
 describe('house rules', () => {
-  it('Frühtrinken while the ball flies adds beer once per turn', () => {
-    let s = play(match({ penalty: 'mild' }), { type: 'throw' }, { type: 'resolved', hit: true }, { type: 'sip', team: 0, n: 18 },
-      { type: 'stopp' }, { type: 'next' }, { type: 'throw' }, { type: 'resolved', hit: false }, { type: 'next' }, { type: 'throw' });
-    const before = s.teams[0].beers[0];
-    s = reduce(s, { type: 'sip', team: 0 });
-    expect(s.events).toEqual([{ type: 'penalty', team: 0, amount: 0.1 }]);
-    expect(s.teams[0].beers[0]).toBeCloseTo(before + 0.1);
-    s = reduce(s, { type: 'sip', team: 0 });
-    expect(s.teams[0].beers[0]).toBeCloseTo(before + 0.1);
-  });
-
-  it('no penalty when penalties are off, and a full beer never overflows', () => {
-    const s = play(match({ penalty: 'off' }), { type: 'throw' }, { type: 'sip', team: 0 });
-    expect(s.events).toEqual([]);
-    const strict = play(match({ penalty: 'strict' }), { type: 'throw' }, { type: 'sip', team: 0 });
-    expect(strict.teams[0].beers).toEqual([1, 1]);
-  });
-
   it('Konterwurf gives the team that was hit two throws', () => {
     let s = play(match({ konterwurf: true }), { type: 'throw' }, { type: 'resolved', hit: true }, { type: 'stopp' }, { type: 'next' });
     expect(s.turn).toEqual({ team: 1, player: 0, throwsLeft: 2 });

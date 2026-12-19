@@ -8,13 +8,12 @@ export const SETTINGS_OPTIONS = {
   teamSize: [1, 2, 3, 4],
   beerSize: [0.33, 0.5],
   drinkers: ['team', 'thrower'], // on a hit, the whole throwing team drinks, or only the thrower
-  penalty: ['off', 'mild', 'strict'], // Frühtrinken: drinking while the ball is still in the air
   konterwurf: [false, true], // a team that was just hit gets two throws on its next turn
   aiLevel: ['easy', 'normal', 'hard'],
 };
 
 export const DEFAULT_SETTINGS = {
-  teamSize: 2, beerSize: 0.5, drinkers: 'team', penalty: 'mild', konterwurf: false, aiLevel: 'normal',
+  teamSize: 2, beerSize: 0.5, drinkers: 'team', konterwurf: false, aiLevel: 'normal',
 };
 
 // Saved settings come from localStorage: keep only known values, fall back to defaults.
@@ -27,7 +26,6 @@ export function parseSettings(raw) {
 }
 
 export const PRESSES_PER_LITRE = 180; // a 0.5 l beer takes 90 drink presses
-export const PENALTY_BEER = { off: 0, mild: 0.1, strict: 0.25 }; // fraction of a beer added
 
 export function newMatch(settings, controls = ['human', 'ai']) {
   return {
@@ -39,7 +37,6 @@ export function newMatch(settings, controls = ['human', 'ai']) {
       beers: Array(settings.teamSize).fill(1), // remaining beer per player, 1 = full
       next: i === 0 ? 1 % settings.teamSize : 0, // who throws on this team's next turn
       konter: false,
-      penalized: false, // one Frühtrinken penalty per team per turn
     })),
     turn: { team: 0, player: 0, throwsLeft: 1 },
     events: [], // what the last action caused, for the HUD
@@ -70,7 +67,6 @@ export function reduce(prev, action) {
       break;
     case 'sip':
       if (s.phase === 'race' && action.team === T) drink(s, T, action.n ?? 1);
-      else if (s.phase === 'flight' && action.team === T) penalize(s, T);
       break;
     case 'stopp':
       if (s.phase !== 'race') break;
@@ -100,15 +96,6 @@ function drink(s, t, presses) {
   }
 }
 
-function penalize(s, t) {
-  const extra = PENALTY_BEER[s.settings.penalty];
-  const team = s.teams[t];
-  if (!extra || team.penalized) return;
-  team.penalized = true;
-  for (const i of unfinished(team)) team.beers[i] = Math.min(1, team.beers[i] + extra);
-  s.events.push({ type: 'penalty', team: t, amount: extra });
-}
-
 function advance(s) {
   s.phase = 'aim';
   if (s.turn.throwsLeft > 1) {
@@ -123,5 +110,4 @@ function advance(s) {
   team.next = (p + 1) % n;
   s.turn = { team: t, player: p, throwsLeft: team.konter ? 2 : 1 };
   team.konter = false;
-  for (const tm of s.teams) tm.penalized = false;
 }

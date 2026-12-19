@@ -35,7 +35,6 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
     if (e.type === 'hit') hud.toast('HIT!', '#ffd400');
     if (e.type === 'miss') hud.toast('Miss', '#fff');
     if (e.type === 'stopp') hud.toast('STOPP!', c);
-    if (e.type === 'penalty') hud.banner(`${TEAM_NAMES[e.team]}: Frühtrinken! +${Math.round(e.amount * 100)}% beer`, c, 2200);
     if (e.type === 'finished') hud.banner(`${TEAM_NAMES[e.team]} player ${e.player + 1} is empty!`, c);
   }
 

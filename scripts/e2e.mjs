@@ -86,14 +86,11 @@ await page.waitForTimeout(1500);
 await shot(page, 'over');
 
 // ---- Hotseat: human throw, human drinking, human runner steered with the keyboard ----
-await page.evaluate(() => { window.flunky.settings = { teamSize: 2, beerSize: 0.5, penalty: 'mild' }; window.flunky.match(['human', 'human']); });
+await page.evaluate(() => { window.flunky.settings = { teamSize: 2, beerSize: 0.5 }; window.flunky.match(['human', 'human']); });
 await page.waitForTimeout(600);
 await shot(page, 'hotseat-aim');
 await fling(straight());
 await page.waitForFunction(() => window.flunky.mode.state.phase === 'flight');
-await page.keyboard.press('Space'); // Frühtrinken while the ball flies
-const pen = await page.evaluate(() => window.flunky.mode.state.teams[0].beers);
-check(pen.every((b) => b === 1), 'hotseat: Frühtrinken on a full beer stays full', pen.join(','));
 await page.waitForFunction(() => ['race', 'missed'].includes(window.flunky.mode.state.phase), null, { timeout: 8000 });
 check(await page.evaluate(() => window.flunky.mode.state.phase) === 'race', 'hotseat: straight throw hits');
 const keyFor = { x: ['KeyA', 'KeyD'], z: ['KeyW', 'KeyS'] };
