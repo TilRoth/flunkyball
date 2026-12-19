@@ -5,19 +5,27 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
-const BASE = '/flunkyball/', DIST = new URL('../dist/', import.meta.url).pathname, SHOTS = process.env.SHOTS;
+const BASE = '/flunkyball/', DEV_BASE = '/flunkyball-dev/', DIST = new URL('../dist/', import.meta.url).pathname, SHOTS = process.env.SHOTS;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+// The deploy check turns on GitHub Pages' 10 minute HTTP caching and fakes a redeploy by changing the page and sw.js.
+// DEV_BASE serves the same build as a second deployment with its own cache version.
+const pages = { maxAge: 0, deploy: 1 };
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (!path.startsWith(BASE)) { res.writeHead(404).end(); return; }
-  const rest = path.slice(BASE.length);
+  const base = [BASE, DEV_BASE].find((b) => path.startsWith(b));
+  if (!base) { res.writeHead(404).end(); return; }
+  const rest = path.slice(base.length);
   const rel = rest ? normalize(rest).replace(/^(\.\.[/\\])+/, '') : 'index.html';
   try {
-    const body = await readFile(join(DIST, rel.endsWith('/') ? rel + 'index.html' : rel));
-    res.writeHead(200, { 'content-type': TYPES[extname(rel)] ?? 'application/octet-stream' }).end(body);
+    let body = await readFile(join(DIST, rel.endsWith('/') ? rel + 'index.html' : rel));
+    if (pages.deploy > 1 && rel === 'index.html') body = `${body}<!-- deploy ${pages.deploy} -->`;
+    if (pages.deploy > 1 && rel === 'sw.js') body = `${body}// deploy ${pages.deploy}\n`;
+    if (base === DEV_BASE && rel === 'sw.js') body = `${body}`.replace(/(const CACHE = .*?)[0-9a-f]{12}/, '$1dev000000000'); // another build
+    const cache = pages.maxAge ? { 'cache-control': `max-age=${pages.maxAge}` } : {};
+    res.writeHead(200, { 'content-type': TYPES[extname(rel)] ?? 'application/octet-stream', ...cache }).end(body);
   } catch { res.writeHead(404).end(); }
 }).listen(0);
-const url = `http://localhost:${server.address().port}${BASE}`;
+const origin = `http://localhost:${server.address().port}`, url = origin + BASE;
 
 let failed = 0;
 const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? `  (${detail})` : ''}`); if (!ok) failed++; };
@@ -163,6 +171,40 @@ await page.reload();
 const offline = await page.waitForFunction(() => window.flunky, null, { timeout: 8000 }).then(() => true, () => false);
 check(offline, 'reloads offline from the service worker cache');
 await ctx.setOffline(false);
+
+// ---- Deploys: the new worker precaches the new page; a second subpath keeps its own cache ----
+pages.maxAge = 600;
+const ctx2 = await browser.newContext();
+const page2 = await ctx2.newPage();
+page2.on('pageerror', (e) => errors.push(e.message));
+const loaded = (p) => p.waitForFunction(() => window.flunky, null, { timeout: 8000 }).then(() => true, () => false);
+await page2.goto(url);
+await loaded(page2);
+await page2.evaluate(() => navigator.serviceWorker.ready);
+await page2.reload(); // the page now sits fresh in the HTTP cache
+await loaded(page2);
+pages.deploy = 2;
+await page2.evaluate(async () => {
+  const reg = await navigator.serviceWorker.getRegistration();
+  await reg.update();
+  const w = reg.installing || reg.waiting;
+  if (w) await new Promise((r) => { if (w.state === 'activated') r(); w.addEventListener('statechange', () => w.state === 'activated' && r()); });
+});
+const cachedPage = await page2.evaluate(async () => (await (await caches.match('./')).text()).includes('deploy 2'));
+check(cachedPage, 'a redeploy precaches the new page, not the HTTP-cached old one');
+await page2.goto(origin + DEV_BASE);
+await loaded(page2);
+await page2.evaluate(() => navigator.serviceWorker.ready);
+await page2.waitForTimeout(300);
+await (await ctx2.newCDPSession(page2)).send('Network.clearBrowserCache');
+await ctx2.setOffline(true);
+const offlineBoth = [];
+for (const u of [url, origin + DEV_BASE]) {
+  await page2.goto(u).catch(() => {});
+  offlineBoth.push(await loaded(page2));
+}
+check(offlineBoth.every(Boolean), 'two subpaths on one origin both load offline', offlineBoth.join(','));
+await ctx2.close();
 
 check(errors.length === 0, 'no page errors', errors.slice(0, 3).join(' | '));
 check(bad.length === 0, 'no failed requests', bad.slice(0, 3).join(' | '));
