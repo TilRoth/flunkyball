@@ -9,7 +9,7 @@ A physics-based Flunkyball game, to ship as an installable PWA hosted as a stati
 - Rules are a pure reducer (`src/rules.js`): aim → flight → race (hit) or missed → stopp → next turn, then `over`. House rules (team size, beer size, who drinks, Rückwurf, AI level) are settings parsed from localStorage by `parseSettings`, which ignores unknown keys.
 - **Rückwurf** (on by default) removes the first-mover advantage. When a team empties its last beer in its race, the race ends at once, `state.finisher` records that team, and the other team gets one throw with `turn.final` set, even if it threw first. A miss, or a hit followed by Stopp, ends the match with the finisher as the winner. If the losing team empties its own beers in that last race, the match is a draw (`winner: null`). With Rückwurf off, the first team to empty its beers wins at once.
 - The DRINK button and Space/Enter sips only exist in the `race` phase, for the hitting team. A sip at any other time does nothing.
-- Physics runs on a fixed 120 Hz step. A hit is decided when the bottle comes to rest tilted past a threshold.
+- Physics runs on a fixed 120 Hz step. A hit is called the moment the bottle tilts past `DOWN_DEG` (60°, `src/config.js`), while it still falls or rolls, so the race starts at once. A bottle that never gets that far is judged once it comes to rest, a hit if tilted past `tiltDeg` (50°). `scripts/down-sweep.mjs` is the evidence for 60°: in its 2266-throw sweep no bottle that tilted past 24° came back up. Rerun it if bottle or ball physics change.
 - On a hit, the throwing team fills its drink meter by button mashing while the other team's runner (Rapier kinematic character controller) stands the bottle back up, picks up the ball and crosses back behind its line: "Stopp".
 - v1 is hotseat local multiplayer plus an AI opponent, and a Training mode. Online play (lockstep for turns, rollback for the race window) comes later.
 
@@ -23,6 +23,7 @@ npm run build          # dist/, with a generated dist/sw.js
 npm run e2e            # needs a fresh build; serves dist/ under /flunkyball/ and plays the real game headless
 SHOTS=/some/dir npm run e2e   # also writes screenshots
 npx vitest run tests/rules.test.js -t Rückwurf   # a single test
+node scripts/down-sweep.mjs   # ~3 min: max vs settled tilt over many throws, to check DOWN_DEG
 npm run icons          # redraw public/icons/*.png
 ```
 
@@ -33,11 +34,11 @@ npm run icons          # redraw public/icons/*.png
 - **Subpath-safe PWA.** `vite.config.js` uses `base: './'`, so every URL in the build is relative. The `flunky-sw` plugin in it fills `sw.template.js` with this build's file list and emits `dist/sw.js`. The service worker's scope is the folder it is served from. The manifest's `start_url` and `scope` are `./`. Any new file in `public/` must be added to `PUBLIC_FILES` there to be precached. The worker precaches with `cache: 'reload'` (GitHub Pages sends `max-age=600`, so the HTTP cache would hand a fresh deploy the old `index.html`), and its cache names carry `registration.scope`, so it only deletes its own old caches, never those of another deployment on the same origin.
 - **Frames.** The bottle sits at the origin, team 0's line at z = +7 and team 1's at z = −7. Throw code works in a thrower's frame (line at z = 0, bottle at z = −7) and converts with `teamFrame`/`toWorld` in `src/config.js`.
 - **Layers.** `gesture.js` (pure gesture → shot math) → `thrower.js` (pointer input, ball in hand, overlay) → `match.js`/`training.js` (modes) ← `field.js` (Rapier world per turn: `createField`, `createJudge`, `createRunner`) and `view.js` (three.js, cameras). `main.js` owns screens, the fixed-step loop and the `window.flunky` test hook. The match reacts to rules changes only through `dispatch` → `reduce` → `enter(phase)`.
-- **AI** (`ai.js`) throws straight with level-dependent noise around 6.8 m/s, mashes at a fixed rate, and runs the nearer errand first.
+- **AI** (`ai.js`) throws straight with level-dependent noise around 6.8 m/s, mashes at a fixed rate, and runs the nearer errand first after a reaction delay (`reactS`, 0.25 to 0.7 s by level) counted from the race start.
 - `prototypes/throw-controls/` is the throwaway feel prototype the throw controls came from. It is not part of the build.
 
 ## Gotchas
-- **Rapier never sleeps a lying cylinder.** Contacts creep it at ~3 cm/s indefinitely, regardless of damping or mass properties. The game must own "settled": `createJudge` treats the bottle as settled after 0.4 s below a speed threshold, then force-sleeps it and scores hit/miss by tilt. Without this, every hit runs to the timeout.
+- **Rapier never sleeps a lying cylinder.** Contacts creep it at ~3 cm/s indefinitely, regardless of damping or mass properties. The game must own "settled": `createJudge` treats the bottle as settled after 0.4 s below a speed threshold, then force-sleeps it and scores hit/miss by tilt. Without this, every hit runs to the timeout. Waiting to settle took 0.6 to 5 s after impact (a bottle on its side rolls), which is why clearly-down bottles skip it. The race therefore starts with the bottle and ball still moving: the runner chases their current positions, and `standBottle` stops and parks a moving bottle.
 - **"Touched" means the bottle moved, not that it woke.** Setting a body's pose with `wake = true` wakes it without any hit; `createJudge` checks velocity so a freshly stood bottle doesn't count as touched.
 - **This Rapier build has no `ColliderDesc.halfspace`.** The ground is a large cuboid.
 - **Headless Chromium mouse input arrives ~40 ms per move over CDP,** so real-time flicks can't be timed through `page.mouse`. That's why `window.flunky.fling(points)` exists.

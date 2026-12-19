@@ -9,6 +9,9 @@ export const RUNNER = { speed: 4.2, reach: 0.6, standS: 0.35 };
 
 // Throw feel, tuned in the prototype. Training's Tune panel edits these and they persist.
 export const THROW_DEFAULTS = { gain: 2, elevation: 22, dirMs: 40, curveDeg: 80, tiltDeg: 50 };
+// A bottle tilted past this is down for good: the hit is called at once, while it still falls or rolls.
+// From scripts/down-sweep.mjs: no bottle that tilted past 24° came back up, so 60° leaves a wide margin.
+export const DOWN_DEG = 60;
 
 // Each team throws from its own line toward the bottle at the origin. A thrower's frame has the
 // line at z = 0 and the bottle at z = -DISTANCE; team 1's frame is team 0's turned half a circle.

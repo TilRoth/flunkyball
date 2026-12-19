@@ -169,6 +169,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
       thrower.frame(dt);
     },
     get state() { return state; },
+    get tiltDeg() { return field ? (field.tilt() * 180) / Math.PI : 0; }, // test hook
     // Test hook: where the race stands, so a headless test can steer a human runner.
     get race() {
       if (!race) return null;

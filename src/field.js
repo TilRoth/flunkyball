@@ -1,6 +1,6 @@
 // The Rapier world for one turn: ground, invisible boundary walls, the bottle, the ball, a runner.
 import RAPIER from '@dimforge/rapier3d-compat';
-import { BALL_M, BALL_R, BOTTLE_H, BOTTLE_M, BOTTLE_R, DT, G, MAGNUS_K } from './config.js';
+import { BALL_M, BALL_R, BOTTLE_H, BOTTLE_M, BOTTLE_R, DOWN_DEG, DT, G, MAGNUS_K } from './config.js';
 
 export const initPhysics = () => RAPIER.init();
 
@@ -80,12 +80,14 @@ export function createField({ distance, bottleScale = 1 }) {
   };
 }
 
-// Decides a throw. Rapier never sleeps a lying cylinder (contacts creep it at ~3 cm/s), so the game
-// owns "settled": slow for 0.4 s, then park it asleep. Hit = settled with tilt past the threshold.
+// Decides a throw. A bottle tilted past downDeg is a hit at once, still falling, so the race starts
+// without delay. Otherwise: Rapier never sleeps a lying cylinder (contacts creep it at ~3 cm/s), so
+// the game owns "settled": slow for 0.4 s, then park it asleep. Hit = settled with tilt past tiltDeg.
 // fwdZ is the world z direction of the throw (-1 for team 0, +1 for team 1).
-export function createJudge(field, fwdZ, tiltDeg) {
+export function createJudge(field, fwdZ, tiltDeg, { downDeg = DOWN_DEG } = {}) {
   let t = 0, calmT = 0, woke = false, maxTilt = 0, crossX = null;
   const { bottle } = field;
+  const down = (Math.max(downDeg, tiltDeg) * Math.PI) / 180;
   return {
     update() {
       t += field.world.timestep;
@@ -102,7 +104,7 @@ export function createJudge(field, fwdZ, tiltDeg) {
       if (crossX === null && past >= 0) crossX = p.x;
       const ballDone = Math.hypot(v.x, v.y, v.z) < 0.15 || past > 1.5 && p.y < 0.5;
       const settled = bottle.isSleeping();
-      if (t > 0.4 && settled && (woke || ballDone) || t > 6) {
+      if (tilt > down || t > 0.4 && settled && (woke || ballDone) || t > 6) {
         const hit = tilt > (tiltDeg * Math.PI) / 180;
         return { hit, outcome: hit ? 'hit' : woke && maxTilt > 0.05 ? 'wobble' : 'miss', tiltDeg: (tilt * 180) / Math.PI, flightS: t, crossX, ballX: p.x };
       }

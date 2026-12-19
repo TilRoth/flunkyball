@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
+import { DOWN_DEG } from '../src/config.js';
 
 const BASE = '/flunkyball/', DEV_BASE = '/flunkyball-dev/', DIST = new URL('../dist/', import.meta.url).pathname, SHOTS = process.env.SHOTS;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -83,6 +84,22 @@ await page.waitForFunction(() => window.flunky.mode.results.length > 3, null, { 
 const wound = await page.evaluate(() => window.flunky.mode.results[3]);
 check(wound.curve === 1 && wound.outcome === 'miss' && wound.ballX > 1, 'training: a wound-up straight throw curves right', `ball ended ${wound.ballX.toFixed(2)} m right`);
 await shot(page, 'training');
+
+// ---- Every hit from here on: when the bottle first tilted (impact), passed DOWN_DEG, and the race began ----
+await page.evaluate((downDeg) => {
+  const falls = window.falls = [];
+  let cur = null;
+  const tick = () => {
+    const m = window.flunky.mode, now = performance.now();
+    const phase = m?.state?.phase, tilt = m?.tiltDeg ?? 0;
+    if (phase === 'flight' && !cur) cur = { impact: null, down: null };
+    if (cur && tilt > 1 && cur.impact === null) cur.impact = now;
+    if (cur && tilt > downDeg && cur.down === null) cur.down = now;
+    if (cur && phase !== 'flight') { if (phase === 'race') falls.push({ ...cur, race: now }); cur = null; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}, DOWN_DEG);
 
 // ---- AI vs AI: the whole state machine with physics, runner and drinking ----
 await page.evaluate(() => { window.flunky.settings = { teamSize: 1, beerSize: 0.33, aiLevel: 'hard' }; window.flunky.match(['ai', 'ai']); });
@@ -164,6 +181,11 @@ await page.click('#quit');
 await page.waitForTimeout(1600);
 const ui = await page.evaluate(() => ({ menu: document.getElementById('menu').hidden, over: document.getElementById('over').hidden }));
 check(!ui.menu && ui.over, 'quitting during the win delay stays on the menu', JSON.stringify(ui));
+
+const falls = await page.evaluate(() => window.falls);
+const ms = (f, from) => (f[from] === null ? 'never' : (f.race - f[from]).toFixed(0));
+check(falls.length > 0 && falls.every((f) => f.down !== null && f.race - f.down < 200),
+  `race starts within 0.2 s of the bottle passing ${DOWN_DEG}°`, `ms after ${DOWN_DEG}°: ${falls.map((f) => ms(f, 'down')).join(',')} · ms after impact: ${falls.map((f) => ms(f, 'impact')).join(',')}`);
 
 // ---- offline ----
 await ctx.setOffline(true);
