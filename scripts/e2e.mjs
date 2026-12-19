@@ -122,6 +122,29 @@ check(after.teams[0].beers.every((b) => b < 1) && after.teams[1].beers.every((b)
 await page.waitForFunction(() => window.flunky.mode.state.phase === 'aim', null, { timeout: 4000 });
 check(await page.evaluate(() => window.flunky.mode.state.turn.team) === 1, 'hotseat: Red throws next');
 
+// ---- Hotseat Rückwurf: Blue empties its beer, Red's last throw misses; quitting skips the over screen ----
+await page.evaluate(() => { window.flunky.settings = { teamSize: 1, beerSize: 0.33 }; window.flunky.match(['human', 'human']); });
+await page.waitForTimeout(600);
+await fling(straight());
+await page.waitForFunction(() => window.flunky.mode.state.phase === 'race', null, { timeout: 8000 });
+while (await page.evaluate(() => window.flunky.mode.state.phase) === 'race') { // Red's runner stands still
+  await page.locator('#drink').dispatchEvent('pointerdown');
+  await page.waitForTimeout(20);
+}
+const rw = await page.evaluate(() => ({ state: window.flunky.mode.state, banner: document.getElementById('banner').textContent, turn: document.getElementById('turn').textContent }));
+check(rw.state.phase === 'aim' && rw.state.turn.team === 1 && rw.state.turn.final && rw.banner === 'Rückwurf!' && /last throw/.test(rw.turn),
+  'hotseat: emptying the beer gives Red a Rückwurf', `${rw.banner} / ${rw.turn}`);
+check(await page.locator('#drink').isHidden(), 'hotseat: no DRINK button on the last throw');
+await shot(page, 'hotseat-rueckwurf');
+const wide = Array.from({ length: 11 }, (_, i) => [195 + 12 * i, 650 - 20 * i, 1000 + 7 * i]); // ~30° right
+await fling(wide);
+await page.waitForFunction(() => window.flunky.mode.state.phase === 'over', null, { timeout: 8000 });
+check(await page.evaluate(() => window.flunky.mode.state.winner) === 0, 'hotseat: a missed Rückwurf loses');
+await page.click('#quit');
+await page.waitForTimeout(1600);
+const ui = await page.evaluate(() => ({ menu: document.getElementById('menu').hidden, over: document.getElementById('over').hidden }));
+check(!ui.menu && ui.over, 'quitting during the win delay stays on the menu', JSON.stringify(ui));
+
 // ---- offline ----
 await ctx.setOffline(true);
 await page.reload();

@@ -15,6 +15,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
   let race = null; // { runner, figure, errands, standT, reactT, carrying, homeZ }
   let wait = 0; // seconds left on a missed/stopp pause
   let aiThrowIn = null, aiMash = 0;
+  let overTimer = null; // the over screen waits a moment after the last sip or throw
 
   view.setField(DISTANCE);
   view.setPeople([settings.teamSize, settings.teamSize]);
@@ -46,7 +47,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
     if (phase === 'over') {
       hud.controls(null, null);
       const w = state.winner;
-      setTimeout(() => (w === null ? onOver('Draw!', '#fff') : onOver(`${TEAM_NAMES[w]} wins!`, TEAM_CSS[w])), 1200);
+      overTimer = setTimeout(() => (w === null ? onOver('Draw!', '#fff') : onOver(`${TEAM_NAMES[w]} wins!`, TEAM_CSS[w])), 1200);
     }
   }
 
@@ -175,6 +176,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
       return { pos: { x: pos.x, z: pos.z }, errands: { ...race.errands }, bottle: { x: b.x, z: b.z }, ball: ball && { x: ball.x, z: ball.z }, homeZ: race.homeZ, side: race.side };
     },
     dispose() {
+      clearTimeout(overTimer);
       thrower.disarm();
       hud.show(false);
       view.ballRing.visible = false;
