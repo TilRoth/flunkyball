@@ -1,0 +1,133 @@
+// End-to-end check of the built game, served from a subpath the way GitHub Pages serves it.
+// npm run build && npm run e2e        (SHOTS=dir to also save screenshots)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const BASE = '/flunkyball/', DIST = new URL('../dist/', import.meta.url).pathname, SHOTS = process.env.SHOTS;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (!path.startsWith(BASE)) { res.writeHead(404).end(); return; }
+  const rest = path.slice(BASE.length);
+  const rel = rest ? normalize(rest).replace(/^(\.\.[/\\])+/, '') : 'index.html';
+  try {
+    const body = await readFile(join(DIST, rel.endsWith('/') ? rel + 'index.html' : rel));
+    res.writeHead(200, { 'content-type': TYPES[extname(rel)] ?? 'application/octet-stream' }).end(body);
+  } catch { res.writeHead(404).end(); }
+}).listen(0);
+const url = `http://localhost:${server.address().port}${BASE}`;
+
+let failed = 0;
+const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? `  (${detail})` : ''}`); if (!ok) failed++; };
+const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: false });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const bad = [];
+page.on('response', (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.url()}`));
+
+// ---- PWA under the subpath ----
+await page.goto(url);
+await page.waitForFunction(() => window.flunky);
+const sw = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+check(sw === url, 'service worker scope is the subpath', sw);
+const manifest = await page.evaluate(async () => {
+  const href = document.querySelector('link[rel=manifest]').href;
+  const m = await (await fetch(href)).json();
+  const icons = await Promise.all(m.icons.map(async (i) => (await fetch(new URL(i.src, href))).status));
+  return { href, start: new URL(m.start_url, href).href, scope: new URL(m.scope, href).href, icons };
+});
+check(manifest.start === url && manifest.scope === url, 'manifest start_url and scope resolve to the subpath', manifest.start);
+check(manifest.icons.every((s) => s === 200), 'manifest icons load', manifest.icons.join(','));
+await shot(page, 'menu');
+
+// ---- Training: the prototype's throw ----
+await page.evaluate(() => window.flunky.go('training'));
+await page.waitForTimeout(300);
+const fling = (pts) => page.evaluate((p) => window.flunky.fling(p), pts);
+const straight = (x = 195, len = 200, ms = 70, t0 = 1000) => Array.from({ length: 11 }, (_, i) => [x, 650 - (len * i) / 10, t0 + (ms * i) / 10]);
+for (let i = 0; i < 3; i++) {
+  await fling(straight());
+  await page.waitForFunction((n) => window.flunky.mode.results.length > n, i, { timeout: 8000 });
+  await page.waitForTimeout(1600);
+}
+const tr = await page.evaluate(() => window.flunky.mode.results.map((r) => r.outcome));
+check(tr.every((o) => o === 'hit'), 'training: straight flicks hit', tr.join(','));
+// One clockwise circle, then a straight flick: the wound ball curves right and misses.
+const circle = Array.from({ length: 25 }, (_, i) => { const a = -Math.PI / 2 + (i / 24) * 2 * Math.PI; return [195 + 40 * Math.cos(a), 690 + 40 * Math.sin(a), 1000 + i * 16]; });
+await fling([...circle, ...straight(195, 200, 70, 1400).slice(1)]);
+await page.waitForFunction(() => window.flunky.mode.results.length > 3, null, { timeout: 8000 });
+const wound = await page.evaluate(() => window.flunky.mode.results[3]);
+check(wound.curve === 1 && wound.outcome === 'miss' && wound.ballX > 1, 'training: a wound-up straight throw curves right', `ball ended ${wound.ballX.toFixed(2)} m right`);
+await shot(page, 'training');
+
+// ---- AI vs AI: the whole state machine with physics, runner and drinking ----
+await page.evaluate(() => { window.flunky.settings = { teamSize: 1, beerSize: 0.33, aiLevel: 'hard' }; window.flunky.match(['ai', 'ai']); });
+const seen = new Set();
+const t0 = Date.now();
+let raceShot = false;
+while (Date.now() - t0 < 120000) {
+  const ph = await page.evaluate(() => window.flunky.mode.state.phase);
+  seen.add(ph);
+  if (ph === 'race' && !raceShot) { await page.waitForTimeout(700); await shot(page, 'race'); raceShot = true; }
+  if (ph === 'over') break;
+  await page.waitForTimeout(100);
+}
+const end = await page.evaluate(() => window.flunky.mode.state);
+check(end.phase === 'over', 'AI vs AI: a match plays to the end', `${((Date.now() - t0) / 1000).toFixed(0)} s, phases ${[...seen].join(' ')}`);
+check(['aim', 'flight', 'race', 'stopp'].every((p) => seen.has(p)), 'AI vs AI: aim, flight, race and Stopp all happened');
+await page.waitForTimeout(1500);
+await shot(page, 'over');
+
+// ---- Hotseat: human throw, human drinking, human runner steered with the keyboard ----
+await page.evaluate(() => { window.flunky.settings = { teamSize: 2, beerSize: 0.5, penalty: 'mild' }; window.flunky.match(['human', 'human']); });
+await page.waitForTimeout(600);
+await shot(page, 'hotseat-aim');
+await fling(straight());
+await page.waitForFunction(() => window.flunky.mode.state.phase === 'flight');
+await page.keyboard.press('Space'); // Frühtrinken while the ball flies
+const pen = await page.evaluate(() => window.flunky.mode.state.teams[0].beers);
+check(pen.every((b) => b === 1), 'hotseat: Frühtrinken on a full beer stays full', pen.join(','));
+await page.waitForFunction(() => ['race', 'missed'].includes(window.flunky.mode.state.phase), null, { timeout: 8000 });
+check(await page.evaluate(() => window.flunky.mode.state.phase) === 'race', 'hotseat: straight throw hits');
+const keyFor = { x: ['KeyA', 'KeyD'], z: ['KeyW', 'KeyS'] };
+const held = new Set();
+let mashes = 0;
+while (await page.evaluate(() => window.flunky.mode.state.phase) === 'race') {
+  const r = await page.evaluate(() => window.flunky.mode.race);
+  const target = r.errands.bottle ? r.bottle : r.errands.ball ? r.ball : { x: r.pos.x, z: r.homeZ + r.side * 1 };
+  const want = new Set();
+  const dx = target.x - r.pos.x, dz = target.z - r.pos.z;
+  if (Math.abs(dx) > 0.15) want.add(keyFor.x[dx > 0 ? 1 : 0]);
+  if (Math.abs(dz) > 0.15) want.add(keyFor.z[dz > 0 ? 1 : 0]);
+  for (const k of held) if (!want.has(k)) { await page.keyboard.up(k); held.delete(k); }
+  for (const k of want) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
+  await page.locator('#drink').dispatchEvent('pointerdown');
+  if (++mashes === 25) await shot(page, 'hotseat-race');
+  await page.waitForTimeout(40);
+}
+for (const k of held) await page.keyboard.up(k);
+const after = await page.evaluate(() => window.flunky.mode.state);
+check(after.phase === 'stopp', 'hotseat: keyboard runner stands the bottle, fetches the ball and calls Stopp', `${mashes} drink presses`);
+check(after.teams[0].beers.every((b) => b < 1) && after.teams[1].beers.every((b) => b === 1), 'hotseat: only the hitting team drank', after.teams[0].beers.map((b) => b.toFixed(2)).join(','));
+await page.waitForFunction(() => window.flunky.mode.state.phase === 'aim', null, { timeout: 4000 });
+check(await page.evaluate(() => window.flunky.mode.state.turn.team) === 1, 'hotseat: Red throws next');
+
+// ---- offline ----
+await ctx.setOffline(true);
+await page.reload();
+const offline = await page.waitForFunction(() => window.flunky, null, { timeout: 8000 }).then(() => true, () => false);
+check(offline, 'reloads offline from the service worker cache');
+await ctx.setOffline(false);
+
+check(errors.length === 0, 'no page errors', errors.slice(0, 3).join(' | '));
+check(bad.length === 0, 'no failed requests', bad.slice(0, 3).join(' | '));
+await browser.close();
+server.close();
+process.exit(failed ? 1 : 0);

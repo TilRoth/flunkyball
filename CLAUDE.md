@@ -1,0 +1,45 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+A physics-based Flunkyball game, to ship as an installable PWA hosted as a static site on GitHub Pages under the repo subpath (`/<repo>/`). Every asset path, the manifest, and the service worker scope must work under that subpath.
+
+- Rules are a pure reducer (`src/rules.js`): aim → flight → race (hit) or missed → stopp → next turn, then `over`. House rules (team size, beer size, who drinks, Frühtrinken penalty, Konterwurf, AI level) are settings parsed from localStorage by `parseSettings`.
+- Physics runs on a fixed 120 Hz step. A hit is decided when the bottle comes to rest tilted past a threshold.
+- On a hit, the throwing team fills its drink meter by button mashing while the other team's runner (Rapier kinematic character controller) stands the bottle back up, picks up the ball and crosses back behind its line: "Stopp".
+- v1 is hotseat local multiplayer plus an AI opponent, and a Training mode. Online play (lockstep for turns, rollback for the race window) comes later.
+
+## Commands
+
+```sh
+npm install && npx playwright install chromium   # first time only
+npm run dev            # Vite dev server
+npm test               # vitest: rules reducer + headless Rapier throw/runner physics
+npm run build          # dist/, with a generated dist/sw.js
+npm run e2e            # needs a fresh build; serves dist/ under /flunkyball/ and plays the real game headless
+SHOTS=/some/dir npm run e2e   # also writes screenshots
+npx vitest run tests/rules.test.js -t Konterwurf   # a single test
+npm run icons          # redraw public/icons/*.png
+```
+
+`.github/workflows/pages.yml` tests, builds, runs e2e and deploys `dist/` to GitHub Pages on push to `main`.
+
+## Architecture
+
+- **Subpath-safe PWA.** `vite.config.js` uses `base: './'`, so every URL in the build is relative. The `flunky-sw` plugin in it fills `sw.template.js` with this build's file list and emits `dist/sw.js`. The service worker's scope is the folder it is served from. The manifest's `start_url` and `scope` are `./`. Any new file in `public/` must be added to `PUBLIC_FILES` there to be precached.
+- **Frames.** The bottle sits at the origin, team 0's line at z = +7 and team 1's at z = −7. Throw code works in a thrower's frame (line at z = 0, bottle at z = −7) and converts with `teamFrame`/`toWorld` in `src/config.js`.
+- **Layers.** `gesture.js` (pure gesture → shot math) → `thrower.js` (pointer input, ball in hand, overlay) → `match.js`/`training.js` (modes) ← `field.js` (Rapier world per turn: `createField`, `createJudge`, `createRunner`) and `view.js` (three.js, cameras). `main.js` owns screens, the fixed-step loop and the `window.flunky` test hook. The match reacts to rules changes only through `dispatch` → `reduce` → `enter(phase)`.
+- **AI** (`ai.js`) throws straight with level-dependent noise around 6.8 m/s, mashes at a fixed rate, and runs the nearer errand first.
+- `prototypes/throw-controls/` is the throwaway feel prototype the throw controls came from. It is not part of the build.
+
+## Gotchas
+- **Rapier never sleeps a lying cylinder.** Contacts creep it at ~3 cm/s indefinitely, regardless of damping or mass properties. The game must own "settled": `createJudge` treats the bottle as settled after 0.4 s below a speed threshold, then force-sleeps it and scores hit/miss by tilt. Without this, every hit runs to the timeout.
+- **"Touched" means the bottle moved, not that it woke.** Setting a body's pose with `wake = true` wakes it without any hit; `createJudge` checks velocity so a freshly stood bottle doesn't count as touched.
+- **This Rapier build has no `ColliderDesc.halfspace`.** The ground is a large cuboid.
+- **Headless Chromium mouse input arrives ~40 ms per move over CDP,** so real-time flicks can't be timed through `page.mouse`. That's why `window.flunky.fling(points)` exists.
+- **Launch Playwright's Chromium with default flags.** Forcing `--use-gl=angle --use-angle=swiftshader` left stale strokes on the 2D overlay canvas that were not in the app.
+
+## Throw-control decisions (from playtesting)
+Curve flick with grab-and-throw. No touch offset under the finger. The ball leaves at the release angle of the swipe. Perspective-based aim was tried and rejected as unintuitive. Curve comes only from a one-circle binary wind-up, because curving from the swipe shape made near-straight swipes curve by accident. Current defaults: `gain` 2, `dirMs` 40, `curveDeg` 80, hit tilt threshold 50°, bottle 7 m away.

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Flunkyball – throw controls prototype</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8cbbe0;font:14px system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none}
+#overlay{position:fixed;inset:0;pointer-events:none}
+#bar{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;padding:8px 12px;border-radius:8px;border:0;background:#0009;color:#fff;cursor:pointer}
+#hint{flex-basis:100%;background:#0007;padding:4px 8px;border-radius:6px;font-size:12px}
+#toast{position:fixed;top:28%;left:0;right:0;text-align:center;font-size:54px;font-weight:900;text-shadow:0 3px 10px #000b;opacity:0;transition:opacity .15s;pointer-events:none}
+#stats{position:fixed;left:8px;bottom:8px;background:#0009;padding:8px 10px;border-radius:8px;white-space:pre;font:12px ui-monospace,monospace;pointer-events:none}
+#tune{position:fixed;right:8px;bottom:8px;background:#000a;padding:8px 10px;border-radius:8px;width:250px}
+#tune label{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin:2px 0}
+#tune input[type=range]{width:105px}
+</style>
+<script type="importmap">{"imports":{
+  "three":"./node_modules/three/build/three.module.js",
+  "rapier":"./node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs"}}</script>
+</head><body>
+<canvas id="c"></canvas><canvas id="overlay"></canvas>
+<div id="bar">
+  <button id="resetBtn">R · Reset</button>
+  <button id="tuneBtn">T · Tune</button>
+  <div id="hint">Press and hold to grab the ball, swipe up and let go. Draw one circle first to wind up a curve (ring turns red): clockwise curves right, counter-clockwise left.</div>
+</div>
+<div id="toast"></div>
+<div id="stats"></div>
+<div id="tune" hidden></div>
+<script type="module" src="main.js"></script>
+</body></html>
