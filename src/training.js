@@ -11,11 +11,11 @@ const TUNE = [
 ];
 const $ = (id) => document.getElementById(id);
 
-export function createTraining({ view, thrower, hud, P, saveP }, onQuit) {
+export function createTraining({ view, thrower, hud, P, saveP }, settings, onQuit) {
   let field = null, judge = null, last = null, resetIn = null;
   const results = [];
 
-  view.setField(DISTANCE);
+  view.setField(DISTANCE, settings.bottleSize);
   view.setPeople([0, 3]);
   $('training').hidden = false;
   buildTune();
@@ -24,7 +24,7 @@ export function createTraining({ view, thrower, hud, P, saveP }, onQuit) {
 
   function reset() {
     field?.free();
-    field = createField({ distance: DISTANCE });
+    field = createField({ distance: DISTANCE, bottleScale: settings.bottleSize });
     judge = null;
     resetIn = null;
     view.throwCam(0);

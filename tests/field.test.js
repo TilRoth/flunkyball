@@ -83,3 +83,17 @@ describe('runner', () => {
     field.free();
   });
 });
+
+describe('bottle size', () => {
+  it('a 1.5x bottle stands on the ground at 1.5x the height', () => {
+    const rest = (bottleScale) => {
+      const field = createField({ distance: DISTANCE, bottleScale });
+      field.bottle.wakeUp();
+      for (let i = 0; i < 120; i++) field.step();
+      const y = field.bottle.translation().y;
+      field.free();
+      return y;
+    };
+    expect(rest(1.5)).toBeCloseTo(1.5 * rest(1), 3);
+  });
+});

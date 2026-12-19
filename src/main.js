@@ -1,4 +1,4 @@
-import { DT, THROW_DEFAULTS } from './config.js';
+import { BOTTLE_H, DT, THROW_DEFAULTS } from './config.js';
 import { initPhysics } from './field.js';
 import { createHud } from './hud.js';
 import { createMatch } from './match.js';
@@ -37,7 +37,7 @@ function start(kind, controls) {
   mode?.dispose();
   screen(null);
   if (kind === 'training') {
-    mode = createTraining(app, () => go('menu'));
+    mode = createTraining(app, settings, () => go('menu'));
     return;
   }
   lastControls = controls ?? (kind === 'ai' ? ['human', 'ai'] : ['human', 'human']);
@@ -68,6 +68,7 @@ const RULE_TEXT = {
   drinkers: ['Who drinks on a hit', 'The whole throwing team, or only the player who hit.', (v) => (v === 'team' ? 'Whole team' : 'Thrower only')],
   rueckwurf: ['Rückwurf', 'When a team empties its beers, the other team gets one last throw.', (v) => (v ? 'On' : 'Off')],
   aiLevel: ['AI', 'How good the computer is.', (v) => v[0].toUpperCase() + v.slice(1)],
+  bottleSize: ['Bottle', 'Size of the bottle in the middle. Bigger is easier to hit.', (v) => ({ 0.75: 'Small', 1: 'Normal', 1.5: 'Large' })[v]],
 };
 function renderRules() {
   $('ruleList').innerHTML = Object.entries(SETTINGS_OPTIONS).map(([k, opts]) => {
@@ -82,13 +83,14 @@ $('ruleList').addEventListener('click', (e) => {
   settings = b.id === 'ruleDefaults' ? { ...DEFAULT_SETTINGS } : { ...settings, [b.dataset.rule]: SETTINGS_OPTIONS[b.dataset.rule][+b.dataset.i] };
   localStorage.setItem('flunky.settings', JSON.stringify(settings));
   renderRules();
+  idleScene();
 });
 
 // Menu backdrop: the field seen from the side, everyone lined up.
 function idleScene() {
-  view.setField(7);
+  view.setField(7, settings.bottleSize);
   view.setPeople([2, 2]);
-  view.bottle.position.set(0, 0.15, 0);
+  view.bottle.position.set(0, (BOTTLE_H / 2) * settings.bottleSize, 0);
   view.bottle.quaternion.identity();
   view.ball.position.set(0.4, 0.1, 0.3);
   view.ball.visible = true;

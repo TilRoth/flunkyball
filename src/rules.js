@@ -12,10 +12,11 @@ export const SETTINGS_OPTIONS = {
   drinkers: ['team', 'thrower'], // on a hit, the whole throwing team drinks, or only the thrower
   rueckwurf: [true, false], // a team that empties its beers gives the other team one last throw
   aiLevel: ['easy', 'normal', 'hard'],
+  bottleSize: [0.75, 1, 1.5], // scale of the bottle in the middle: bigger is easier to hit
 };
 
 export const DEFAULT_SETTINGS = {
-  teamSize: 2, beerSize: 0.5, drinkers: 'team', rueckwurf: true, aiLevel: 'normal',
+  teamSize: 2, beerSize: 0.5, drinkers: 'team', rueckwurf: true, aiLevel: 'normal', bottleSize: 1,
 };
 
 // Saved settings come from localStorage: keep only known values, fall back to defaults.

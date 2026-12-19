@@ -17,7 +17,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
   let aiThrowIn = null, aiMash = 0;
   let overTimer = null; // the over screen waits a moment after the last sip or throw
 
-  view.setField(DISTANCE);
+  view.setField(DISTANCE, settings.bottleSize);
   view.setPeople([settings.teamSize, settings.teamSize]);
   hud.show(true);
   setupTurn();
@@ -53,7 +53,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
 
   function setupTurn() {
     field?.free();
-    field = createField({ distance: DISTANCE });
+    field = createField({ distance: DISTANCE, bottleScale: settings.bottleSize });
     judge = null;
     race = null;
     view.ballRing.visible = false;
