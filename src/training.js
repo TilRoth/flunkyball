@@ -67,6 +67,12 @@ export function createTraining({ view, thrower, hud, P, saveP }, settings, onQui
     if (e.key === 't' || e.key === 'T') $('tune').hidden = !$('tune').hidden;
   };
   const onTune = () => ($('tune').hidden = !$('tune').hidden);
+  // Touching the field while the ball is out (in flight, or waiting for the next throw)
+  // gives the ball back at once. A throw cut short before it was judged is not counted.
+  // Capture phase, so it runs before the thrower's own pointerdown and this touch already grabs the ball.
+  const canvas = view.renderer.domElement;
+  const onTouch = () => { if (!thrower.armed) reset(); };
+  canvas.addEventListener('pointerdown', onTouch, { capture: true });
   addEventListener('keydown', onKey);
   $('tuneBtn').addEventListener('click', onTune);
   $('trainQuit').onclick = onQuit;
@@ -98,6 +104,7 @@ export function createTraining({ view, thrower, hud, P, saveP }, settings, onQui
     get results() { return results; },
     dispose() {
       removeEventListener('keydown', onKey);
+      canvas.removeEventListener('pointerdown', onTouch, { capture: true });
       $('tuneBtn').removeEventListener('click', onTune);
       $('training').hidden = true;
       $('tune').hidden = true;

@@ -92,6 +92,14 @@ await page.waitForFunction(() => window.flunky.mode.results.length > 3, null, { 
 const wound = await page.evaluate(() => window.flunky.mode.results[3]);
 check(wound.curve === 1 && wound.outcome === 'miss' && wound.ballX > 1, 'training: a wound-up straight throw curves right', `ball ended ${wound.ballX.toFixed(2)} m right`);
 await shot(page, 'training');
+// Touching the screen while the ball is in flight gives it back at once, and the cut-short throw is not counted.
+await page.waitForTimeout(1600);
+await fling(straight(260));
+await page.waitForTimeout(150);
+const inFlight = await page.evaluate(() => window.flunky.fling([]) === false);
+await page.mouse.click(195, 600);
+const back = await page.evaluate(() => [window.flunky.fling([[195, 650, 0]]), window.flunky.mode.results.length]);
+check(inFlight && back[0] && back[1] === 4, 'training: a touch during flight gives the ball back without counting the throw', `in flight ${inFlight}, ball back ${back[0]}, results ${back[1]}`);
 
 // ---- Every hit from here on: when the bottle first tilted (impact), passed DOWN_DEG, and the race began ----
 await page.evaluate((downDeg) => {
