@@ -71,11 +71,11 @@ export function createHud({ onSip }) {
           <div class="name">${TEAM_NAMES[t]}${team.control === 'ai' ? ' · AI' : ''}</div>
           <div class="beers">${team.beers.map((b, i) => `<div class="beer ${b <= 0 ? 'done' : ''} ${state.turn.team === t && state.turn.player === i ? 'up' : ''}"><i style="height:${b * 100}%"></i></div>`).join('')}</div>
         </div>`).join('');
-      const { team, player, throwsLeft } = state.turn;
+      const { team, player } = state.turn;
       const who = state.teams[team].beers.length > 1 ? ` · player ${player + 1}` : '';
       const line = { aim: 'throws', flight: 'throws', race: 'hit! Drink!', missed: 'missed', stopp: 'Stopp!' }[state.phase] ?? '';
       $('turn').innerHTML = state.phase === 'over' ? '' :
-        `<span style="color:${TEAM_CSS[team]}">${TEAM_NAMES[team]}${who}</span> ${line}${throwsLeft > 1 ? ' · Konterwurf (2 throws)' : ''}`;
+        `<span style="color:${TEAM_CSS[team]}">${TEAM_NAMES[team]}${who}</span> ${line}`;
     },
   };
 }

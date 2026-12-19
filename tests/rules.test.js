@@ -11,7 +11,7 @@ describe('turn flow', () => {
     expect(s.phase).toBe('missed');
     const n = reduce(s, { type: 'next' });
     expect(n.phase).toBe('aim');
-    expect(n.turn).toEqual({ team: 1, player: 0, throwsLeft: 1 });
+    expect(n.turn).toEqual({ team: 1, player: 0 });
   });
 
   it('a hit starts the race, Stopp ends it, then the other team throws', () => {
@@ -77,17 +77,8 @@ describe('drinking', () => {
 });
 
 describe('house rules', () => {
-  it('Konterwurf gives the team that was hit two throws', () => {
-    let s = play(match({ konterwurf: true }), { type: 'throw' }, { type: 'resolved', hit: true }, { type: 'stopp' }, { type: 'next' });
-    expect(s.turn).toEqual({ team: 1, player: 0, throwsLeft: 2 });
-    s = play(s, { type: 'throw' }, { type: 'resolved', hit: false }, { type: 'next' });
-    expect(s.turn).toEqual({ team: 1, player: 0, throwsLeft: 1 });
-    s = play(s, { type: 'throw' }, { type: 'resolved', hit: false }, { type: 'next' });
-    expect(s.turn.team).toBe(0);
-  });
-
   it('parseSettings keeps known values and drops the rest', () => {
-    expect(parseSettings({ teamSize: 3, penalty: 'brutal', konterwurf: true })).toEqual({ ...DEFAULT_SETTINGS, teamSize: 3, konterwurf: true });
+    expect(parseSettings({ teamSize: 3, beerSize: 2, penalty: 'mild', konterwurf: true })).toEqual({ ...DEFAULT_SETTINGS, teamSize: 3 });
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
   });
 });

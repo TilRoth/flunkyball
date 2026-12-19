@@ -8,12 +8,11 @@ export const SETTINGS_OPTIONS = {
   teamSize: [1, 2, 3, 4],
   beerSize: [0.33, 0.5],
   drinkers: ['team', 'thrower'], // on a hit, the whole throwing team drinks, or only the thrower
-  konterwurf: [false, true], // a team that was just hit gets two throws on its next turn
   aiLevel: ['easy', 'normal', 'hard'],
 };
 
 export const DEFAULT_SETTINGS = {
-  teamSize: 2, beerSize: 0.5, drinkers: 'team', konterwurf: false, aiLevel: 'normal',
+  teamSize: 2, beerSize: 0.5, drinkers: 'team', aiLevel: 'normal',
 };
 
 // Saved settings come from localStorage: keep only known values, fall back to defaults.
@@ -36,9 +35,8 @@ export function newMatch(settings, controls = ['human', 'ai']) {
       control,
       beers: Array(settings.teamSize).fill(1), // remaining beer per player, 1 = full
       next: i === 0 ? 1 % settings.teamSize : 0, // who throws on this team's next turn
-      konter: false,
     })),
-    turn: { team: 0, player: 0, throwsLeft: 1 },
+    turn: { team: 0, player: 0 },
     events: [], // what the last action caused, for the HUD
   };
 }
@@ -59,7 +57,6 @@ export function reduce(prev, action) {
       if (action.hit) {
         s.phase = 'race';
         s.events.push({ type: 'hit', team: T, player: s.turn.player });
-        if (s.settings.konterwurf) s.teams[1 - T].konter = true;
       } else {
         s.phase = 'missed';
         s.events.push({ type: 'miss', team: T });
@@ -98,16 +95,11 @@ function drink(s, t, presses) {
 
 function advance(s) {
   s.phase = 'aim';
-  if (s.turn.throwsLeft > 1) {
-    s.turn.throwsLeft--;
-    return;
-  }
   const t = 1 - s.turn.team;
   const team = s.teams[t];
   const n = team.beers.length;
   let p = team.next;
   while (team.beers[p] <= 0) p = (p + 1) % n; // finished players stop throwing
   team.next = (p + 1) % n;
-  s.turn = { team: t, player: p, throwsLeft: team.konter ? 2 : 1 };
-  team.konter = false;
+  s.turn = { team: t, player: p };
 }

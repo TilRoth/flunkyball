@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A physics-based Flunkyball game, to ship as an installable PWA hosted as a static site on GitHub Pages under the repo subpath (`/<repo>/`). Every asset path, the manifest, and the service worker scope must work under that subpath.
 
-- Rules are a pure reducer (`src/rules.js`): aim → flight → race (hit) or missed → stopp → next turn, then `over`. House rules (team size, beer size, who drinks, Konterwurf, AI level) are settings parsed from localStorage by `parseSettings`.
+- Rules are a pure reducer (`src/rules.js`): aim → flight → race (hit) or missed → stopp → next turn, then `over`. House rules (team size, beer size, who drinks, AI level) are settings parsed from localStorage by `parseSettings`.
 - Physics runs on a fixed 120 Hz step. A hit is decided when the bottle comes to rest tilted past a threshold.
 - On a hit, the throwing team fills its drink meter by button mashing while the other team's runner (Rapier kinematic character controller) stands the bottle back up, picks up the ball and crosses back behind its line: "Stopp".
 - v1 is hotseat local multiplayer plus an AI opponent, and a Training mode. Online play (lockstep for turns, rollback for the race window) comes later.
@@ -20,7 +20,7 @@ npm test               # vitest: rules reducer + headless Rapier throw/runner ph
 npm run build          # dist/, with a generated dist/sw.js
 npm run e2e            # needs a fresh build; serves dist/ under /flunkyball/ and plays the real game headless
 SHOTS=/some/dir npm run e2e   # also writes screenshots
-npx vitest run tests/rules.test.js -t Konterwurf   # a single test
+npx vitest run tests/rules.test.js -t Stopp   # a single test
 npm run icons          # redraw public/icons/*.png
 ```
 
