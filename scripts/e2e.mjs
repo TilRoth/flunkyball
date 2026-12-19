@@ -29,7 +29,7 @@ const server = createServer(async (req, res) => {
 const origin = `http://localhost:${server.address().port}`, url = origin + BASE;
 
 let failed = 0;
-const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? `  (${detail})` : ''}`); if (!ok) failed++; };
+const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? `  (${detail})` : ''}`); if (!ok) failed++; return ok; };
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 
 const browser = await chromium.launch();
@@ -146,6 +146,36 @@ check(await page.locator('#drink').isVisible(), 'hotseat: DRINK button shows onc
 const sip0 = await page.evaluate(() => window.flunky.mode.state.teams[0].beers[0]);
 await page.keyboard.press('Space');
 check(await page.evaluate(() => window.flunky.mode.state.teams[0].beers[0]) < sip0, 'hotseat: Space sips in the race');
+// Split screen with real pointer input: the runner's stick floats in the top half, DRINK sits in the bottom half.
+const raceNow = () => page.evaluate(() => ({ pos: window.flunky.mode.race.pos, beer: window.flunky.mode.state.teams[window.flunky.mode.state.turn.team].beers.reduce((a, b) => a + b) }));
+const joyBox = async () => (await page.locator('#joy').isVisible()) ? page.locator('#joy').boundingBox() : null;
+// Press at (x, y), drag 80 px right and hold; report where #joy showed, how the runner moved and whether #joy hid on release.
+async function pointerDrag(x, y) {
+  const before = await raceNow();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForTimeout(50);
+  const box = await joyBox(), pressed = await raceNow();
+  await page.mouse.move(x + 80, y, { steps: 4 });
+  await page.waitForTimeout(400);
+  const dragged = await raceNow();
+  await page.mouse.up();
+  await page.waitForTimeout(50);
+  return { box, sipped: pressed.beer !== before.beer, dx: dragged.pos.x - before.pos.x, dz: dragged.pos.z - before.pos.z, hidden: await page.locator('#joy').isHidden() };
+}
+const at = (box) => box ? `${(box.x + box.width / 2).toFixed(0)},${(box.y + box.height / 2).toFixed(0)}` : 'hidden';
+const mv = (d) => `dx ${d.dx.toFixed(2)} m, dz ${d.dz.toFixed(2)} m`;
+const vh = page.viewportSize().height;
+const top0 = await pointerDrag(120, vh * 0.3);
+check(top0.box && Math.abs(top0.box.x + top0.box.width / 2 - 120) < 2 && Math.abs(top0.box.y + top0.box.height / 2 - vh * 0.3) < 2 && !top0.sipped,
+  'hotseat: a press in the top half shows the stick there and does not drink', `stick at ${at(top0.box)}`);
+check(top0.dx > 0.3 && Math.abs(top0.dz) < top0.dx / 3, 'hotseat: dragging the stick right runs Red toward world +x', mv(top0));
+check(top0.hidden, 'hotseat: releasing the stick hides it');
+const low0 = await pointerDrag(60, vh * 0.75);
+check(!low0.box && Math.hypot(low0.dx, low0.dz) < 0.01, 'hotseat: a drag in the bottom half beside DRINK neither shows the stick nor moves the runner', mv(low0));
+const sip1 = (await raceNow()).beer;
+await page.click('#drink');
+check((await raceNow()).beer < sip1, 'hotseat: clicking DRINK sips');
 const keyFor = { x: ['KeyA', 'KeyD'], z: ['KeyW', 'KeyS'] };
 const held = new Set();
 let mashes = 0;
@@ -168,6 +198,18 @@ check(after.phase === 'stopp', 'hotseat: keyboard runner stands the bottle, fetc
 check(after.teams[0].beers.every((b) => b < 1) && after.teams[1].beers.every((b) => b === 1), 'hotseat: only the hitting team drank', after.teams[0].beers.map((b) => b.toFixed(2)).join(','));
 await page.waitForFunction(() => window.flunky.mode.state.phase === 'aim', null, { timeout: 4000 });
 check(await page.evaluate(() => window.flunky.mode.state.turn.team) === 1, 'hotseat: Red throws next');
+// Red hits: the race camera looks from Red's end, so Blue's stick still sits in the top half and screen right is world −x.
+await fling(straight());
+await page.waitForFunction(() => ['race', 'missed'].includes(window.flunky.mode.state.phase), null, { timeout: 8000 });
+if (check(await page.evaluate(() => window.flunky.mode.state.phase) === 'race', 'hotseat: Red\'s straight throw hits')) {
+  const top1 = await pointerDrag(120, vh * 0.3);
+  check(top1.box && !top1.sipped && top1.dx < -0.3 && Math.abs(top1.dz) < -top1.dx / 3,
+    'hotseat: when Red drinks, dragging the top-half stick right runs Blue toward world −x', `stick at ${at(top1.box)}, ${mv(top1)}`);
+  const sip2 = (await raceNow()).beer;
+  await page.click('#drink');
+  check((await raceNow()).beer < sip2, 'hotseat: clicking DRINK sips for Red');
+  await shot(page, 'hotseat-race-red');
+}
 
 // ---- Hotseat Rückwurf: Blue empties its beer, Red's last throw misses; quitting skips the over screen ----
 await page.evaluate(() => { window.flunky.settings = { teamSize: 1, beerSize: 0.33 }; window.flunky.match(['human', 'human']); });

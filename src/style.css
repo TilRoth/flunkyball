@@ -25,7 +25,7 @@ h2 { margin: 0 0 8px; }
 .seg button { width: auto; flex: 1; padding: 8px 10px; background: #ffffff33; color: #fff; box-shadow: none; }
 .seg button.on { background: #ffd400; color: #222; }
 
-#hud { position: fixed; top: 0; left: 0; right: 0; padding: max(8px, env(safe-area-inset-top)) 8px 0; pointer-events: none; }
+#hud { z-index: 1; position: fixed; top: 0; left: 0; right: 0; padding: max(8px, env(safe-area-inset-top)) 8px 0; pointer-events: none; }
 #hud button { pointer-events: auto; position: absolute; right: 8px; top: max(8px, env(safe-area-inset-top)); }
 #teams { display: flex; justify-content: space-between; gap: 8px; padding-right: 52px; }
 .team { background: #0007; border-radius: 12px; padding: 6px 10px; border-top: 4px solid var(--c); min-width: 120px; }
@@ -42,13 +42,17 @@ h2 { margin: 0 0 8px; }
 #banner { top: 26%; font-size: 1.8rem; }
 #toast { top: 40%; font-size: 3rem; }
 
-#controls { position: fixed; left: 0; right: 0; bottom: 0; height: 42vh; display: flex; justify-content: space-between; align-items: flex-end;
-  padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); pointer-events: none; }
-#joy { pointer-events: auto; width: 150px; height: 150px; border-radius: 50%; background: #0004; border: 4px solid var(--c, #fff); position: relative; touch-action: none; }
-#joy span { position: absolute; bottom: -24px; width: 100%; text-align: center; font-weight: 700; text-shadow: 0 2px 3px #000a; }
+/* Race: each player owns the half of the screen nearest them. The drinker holds the phone, so DRINK sits at the bottom. */
+#controls { position: fixed; inset: 0; pointer-events: none; }
+#runZone { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; pointer-events: auto; touch-action: none; }
+#runZone.top { top: 0; bottom: auto; }
+#runZone > span { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-weight: 700; opacity: .7; text-shadow: 0 2px 3px #000a; }
+#runZone.top > span { transform: rotate(180deg); } /* read by the runner across the table */
+#runZone.active > span { display: none; }
+#joy { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: #0004; border: 4px solid var(--c, #fff); pointer-events: none; }
 #knob { position: absolute; width: 64px; height: 64px; left: 43px; top: 43px; border-radius: 50%; background: var(--c, #fff); }
-#drink { pointer-events: auto; margin-left: auto; width: 150px; height: 150px; border-radius: 50%; font-size: 1.4rem; background: #f2b632;
-  border: 4px solid var(--c, #fff); touch-action: none; }
+#drink { pointer-events: auto; position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  width: 150px; height: 150px; border-radius: 50%; font-size: 1.4rem; background: #f2b632; border: 4px solid var(--c, #fff); touch-action: none; }
 
 #training { position: fixed; inset: 0; pointer-events: none; }
 #training > * { pointer-events: auto; }

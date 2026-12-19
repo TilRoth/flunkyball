@@ -12,7 +12,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
   const ai = AI_LEVELS[settings.aiLevel];
   let state = newMatch(settings, controls);
   let field = null, judge = null;
-  let race = null; // { runner, figure, errands, standT, reactT, carrying, homeZ }
+  let race = null; // { runner, figure, errands, standT, reactT, homeZ, side, screen }
   let wait = 0; // seconds left on a missed/stopp pause
   let aiThrowIn = null, aiMash = 0;
   let overTimer = null; // the over screen waits a moment after the last sip or throw
@@ -95,6 +95,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
   function startRace() {
     const T = state.turn.team, D = 1 - T;
     const figure = view.people[D][state.teams[D].next];
+    const bottom = human[T] ? T : D; // whoever holds the phone: the drinker, or a lone human runner
     race = {
       figure,
       runner: createRunner(field, { x: figure.position.x, z: figure.position.z }),
@@ -103,11 +104,12 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
       reactT: human[D] ? 0 : ai.reactS,
       homeZ: teamFrame(D, DISTANCE).lineZ,
       side: teamFrame(D, DISTANCE).sign,
+      screen: teamFrame(bottom, DISTANCE).sign, // screen right and down are world +x and +z times this
     };
     view.lineUp();
-    view.raceCam();
+    view.raceCam(bottom);
     view.ballRing.visible = true;
-    hud.controls(human[T] ? T : null, human[D] ? D : null);
+    hud.controls(human[T] ? T : null, human[D] ? D : null, bottom);
     hud.banner(`${TEAM_NAMES[T]} drinks · ${TEAM_NAMES[D]} runs`, '#fff', 1600);
   }
 
@@ -124,7 +126,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
       if (race.standT >= RUNNER.standS) { field.standBottle(); errands.bottle = false; }
     } else if (human[D]) {
       const s = hud.stick();
-      dir = { x: s.x, z: s.y }; // race camera: screen down is +z
+      dir = { x: s.x * race.screen, z: s.y * race.screen };
     } else if ((race.reactT -= DT) <= 0) {
       const target = runnerTarget(pos, { bottle: errands.bottle && bottlePos, ball: errands.ball && ballPos }, race.homeZ + race.side * 0.8);
       const dx = target.x - pos.x, dz = target.z - pos.z, l = Math.hypot(dx, dz) || 1;
@@ -163,7 +165,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
         const p = race.runner.pos;
         race.figure.position.set(p.x, 0, p.z);
         const s = hud.stick();
-        if (Math.hypot(s.x, s.y) > 0.1 && human[1 - state.turn.team]) race.figure.rotation.y = Math.atan2(-s.x, -s.y);
+        if (Math.hypot(s.x, s.y) > 0.1 && human[1 - state.turn.team]) race.figure.rotation.y = Math.atan2(-s.x * race.screen, -s.y * race.screen);
         if (!race.errands.ball) view.ball.position.set(p.x + 0.3, 1.0, p.z);
       }
       thrower.frame(dt);

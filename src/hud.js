@@ -14,26 +14,38 @@ export function createHud({ onSip }) {
     timers[el.id] = setTimeout(() => (el.style.opacity = 0), ms);
   }
 
-  // Joystick: a vector in screen space, x right and y down, length ≤ 1. Keys WASD / arrows too.
-  const joy = $('joy'), knob = $('knob');
+  // Floating joystick: it appears where the runner first touches inside the run zone and steers from there.
+  // A vector in screen space, x right and y down, length ≤ 1. Keys WASD / arrows too.
+  const zone = $('runZone'), joy = $('joy'), knob = $('knob');
   const stick = { x: 0, y: 0 }, keys = new Set();
-  let joyId = null;
+  let joyId = null, origin = null;
   function setStick(e) {
-    const r = joy.getBoundingClientRect(), R = r.width / 2;
-    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R;
+    const R = joy.offsetWidth / 2;
+    let x = (e.clientX - origin.x) / R, y = (e.clientY - origin.y) / R;
     const l = Math.hypot(x, y);
     if (l > 1) { x /= l; y /= l; }
     stick.x = x; stick.y = y;
     knob.style.transform = `translate(${x * R * 0.6}px, ${y * R * 0.6}px)`;
   }
-  joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); setStick(e); });
-  joy.addEventListener('pointermove', (e) => e.pointerId === joyId && setStick(e));
-  const stickUp = (e) => {
+  function stickUp(e) {
     if (e.pointerId !== joyId) return;
     joyId = null; stick.x = 0; stick.y = 0; knob.style.transform = '';
-  };
-  joy.addEventListener('pointerup', stickUp);
-  joy.addEventListener('pointercancel', stickUp);
+    joy.hidden = true; zone.classList.remove('active');
+  }
+  zone.addEventListener('pointerdown', (e) => {
+    if (joyId !== null) return;
+    joyId = e.pointerId;
+    zone.setPointerCapture(e.pointerId);
+    const r = zone.getBoundingClientRect();
+    origin = { x: e.clientX, y: e.clientY };
+    joy.style.left = `${e.clientX - r.left}px`;
+    joy.style.top = `${e.clientY - r.top}px`;
+    joy.hidden = false; zone.classList.add('active');
+    setStick(e);
+  });
+  zone.addEventListener('pointermove', (e) => e.pointerId === joyId && setStick(e));
+  zone.addEventListener('pointerup', stickUp);
+  zone.addEventListener('pointercancel', stickUp);
 
   $('drink').addEventListener('pointerdown', (e) => { e.preventDefault(); onSip(); });
   // Space/Enter sip only while the DRINK button shows, and never take them from another focused control.
@@ -55,12 +67,17 @@ export function createHud({ onSip }) {
     banner: (text, color = '#fff', ms = 1800) => flash($('banner'), text, color, ms),
 
     // Which team drinks with the button and which team runs with the stick; null hides it.
-    controls(drinkTeam, runTeam) {
+    // The DRINK button sits in the bottom half; the stick takes the half at the runner's end of the field.
+    controls(drinkTeam, runTeam, bottomTeam) {
       $('controls').hidden = drinkTeam === null && runTeam === null;
       $('drink').hidden = drinkTeam === null;
-      $('joy').hidden = runTeam === null;
       if (drinkTeam !== null) $('drink').style.setProperty('--c', TEAM_CSS[drinkTeam]);
-      if (runTeam !== null) joy.style.setProperty('--c', TEAM_CSS[runTeam]);
+      if (joyId !== null) stickUp({ pointerId: joyId });
+      zone.hidden = runTeam === null;
+      if (runTeam !== null) {
+        zone.classList.toggle('top', runTeam !== bottomTeam);
+        joy.style.setProperty('--c', TEAM_CSS[runTeam]);
+      }
     },
     stick() {
       let x = stick.x + (keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft'));

@@ -123,12 +123,12 @@ export function createView(canvas, overlay) {
       camera.position.copy(v3(toWorld(f, { x: 0, y: 3.2, z: 3.5 })));
       camera.lookAt(v3(toWorld(f, { x: 0, y: 0, z: -distance * 0.75 })));
     },
-    // High over team 0's end: the whole field fits, team 0 at the bottom of the screen.
-    raceCam() {
-      const aspect = camera.aspect;
+    // High over team's end: the whole field fits, that team at the bottom of the screen.
+    raceCam(team) {
+      const aspect = camera.aspect, { sign } = teamFrame(team, distance);
       const h = Math.max(distance * 2 + 3, (distance * 2 + 3) * 0.75 / aspect) * 0.95;
-      camera.position.set(0, h, distance * 0.55 + 1.6); // shifted toward team 0: the touch controls sit at the bottom
-      camera.lookAt(0, 0, 2);
+      camera.position.set(0, h, sign * (distance * 0.55 + 1.6)); // shifted toward team: the DRINK button sits at the bottom
+      camera.lookAt(0, 0, sign * 2);
     },
 
     // Finger on screen → hand position in the thrower's frame, kept within arm's reach.
