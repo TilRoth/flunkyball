@@ -16,6 +16,7 @@ function serviceWorker() {
       const source = readFileSync('sw.template.js', 'utf8')
         .replace('__VERSION__', version)
         .replace('__FILES__', JSON.stringify(files));
+      new Function(source); // a service worker that fails to parse never installs, silently: fail the build instead
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };

@@ -18,14 +18,15 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
+// Only this build's cache answers, so a cache left by an older build can never be served.
 // Pages: network first, so a new deploy shows up; offline falls back to the cached page.
 // Everything else: cache first, since built files are content-hashed.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('./', { ignoreSearch: true })));
+    e.respondWith(fetch(req).catch(() => caches.open(CACHE).then((c) => c.match('./', { ignoreSearch: true }))));
     return;
   }
-  e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+  e.respondWith(caches.open(CACHE).then((c) => c.match(req)).then((hit) => hit || fetch(req)));
 });
