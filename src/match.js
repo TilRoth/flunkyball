@@ -39,9 +39,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
   }
 
   function enter(phase) {
-    const T = state.turn.team;
     if (phase === 'aim') setupTurn();
-    if (phase === 'flight') hud.controls(human[T] ? T : null, null);
     if (phase === 'race') startRace();
     if (phase === 'missed' || phase === 'stopp') { wait = 1.5; hud.controls(null, null); }
     if (phase === 'over') {
