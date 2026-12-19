@@ -36,6 +36,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
     if (e.type === 'miss') hud.toast('Miss', '#fff');
     if (e.type === 'stopp') hud.toast('STOPP!', c);
     if (e.type === 'finished') hud.banner(`${TEAM_NAMES[e.team]} player ${e.player + 1} is empty!`, c);
+    if (e.type === 'rueckwurf') hud.banner('Rückwurf!', c, 2200);
   }
 
   function enter(phase) {
@@ -45,7 +46,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
     if (phase === 'over') {
       hud.controls(null, null);
       const w = state.winner;
-      setTimeout(() => onOver(`${TEAM_NAMES[w]} wins!`, TEAM_CSS[w]), 1200);
+      setTimeout(() => (w === null ? onOver('Draw!', '#fff') : onOver(`${TEAM_NAMES[w]} wins!`, TEAM_CSS[w])), 1200);
     }
   }
 
@@ -63,7 +64,7 @@ export function createMatch({ view, thrower, hud, P }, settings, controls, onOve
       me.visible = false; // the camera is this player's eyes
       view.throwCam(T);
       thrower.arm(T);
-      if (human[1 - T]) hud.banner(`${TEAM_NAMES[T]}'s turn`, TEAM_CSS[T]);
+      if (human[1 - T] && !state.turn.final) hud.banner(`${TEAM_NAMES[T]}'s turn`, TEAM_CSS[T]);
     } else {
       const f = teamFrame(T, DISTANCE);
       const spot = toWorld(f, { x: 0, y: 0, z: 0.3 });

@@ -66,6 +66,7 @@ const RULE_TEXT = {
   teamSize: ['Team size', 'Players per team. Everyone has their own beer.', (v) => v],
   beerSize: ['Beer', 'How much each player has to drink.', (v) => `${v} l`],
   drinkers: ['Who drinks on a hit', 'The whole throwing team, or only the player who hit.', (v) => (v === 'team' ? 'Whole team' : 'Thrower only')],
+  rueckwurf: ['Rückwurf', 'When a team empties its beers, the other team gets one last throw.', (v) => (v ? 'On' : 'Off')],
   aiLevel: ['AI', 'How good the computer is.', (v) => v[0].toUpperCase() + v.slice(1)],
 };
 function renderRules() {

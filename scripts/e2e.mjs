@@ -71,10 +71,11 @@ await shot(page, 'training');
 await page.evaluate(() => { window.flunky.settings = { teamSize: 1, beerSize: 0.33, aiLevel: 'hard' }; window.flunky.match(['ai', 'ai']); });
 const seen = new Set();
 const t0 = Date.now();
-let raceShot = false;
+let raceShot = false, finalTurn = null;
 while (Date.now() - t0 < 120000) {
-  const ph = await page.evaluate(() => window.flunky.mode.state.phase);
+  const { phase: ph, turn, finisher } = await page.evaluate(() => window.flunky.mode.state);
   seen.add(ph);
+  if (turn.final && !finalTurn && ph !== 'over') { finalTurn = { team: turn.team, finisher }; await shot(page, 'rueckwurf'); }
   if (ph === 'race' && !raceShot) { await page.waitForTimeout(700); await shot(page, 'race'); raceShot = true; }
   if (ph === 'over') break;
   await page.waitForTimeout(100);
@@ -82,6 +83,9 @@ while (Date.now() - t0 < 120000) {
 const end = await page.evaluate(() => window.flunky.mode.state);
 check(end.phase === 'over', 'AI vs AI: a match plays to the end', `${((Date.now() - t0) / 1000).toFixed(0)} s, phases ${[...seen].join(' ')}`);
 check(['aim', 'flight', 'race', 'stopp'].every((p) => seen.has(p)), 'AI vs AI: aim, flight, race and Stopp all happened');
+check(finalTurn && finalTurn.team === 1 - finalTurn.finisher && end.finisher === finalTurn.finisher,
+  'AI vs AI: the team that finished first gave the other a Rückwurf before the end',
+  finalTurn ? `${['Blue', 'Red'][finalTurn.finisher]} finished, winner ${end.winner === null ? 'draw' : ['Blue', 'Red'][end.winner]}` : 'no final throw');
 await page.waitForTimeout(1500);
 await shot(page, 'over');
 

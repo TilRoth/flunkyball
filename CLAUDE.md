@@ -6,7 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A physics-based Flunkyball game, to ship as an installable PWA hosted as a static site on GitHub Pages under the repo subpath (`/<repo>/`). Every asset path, the manifest, and the service worker scope must work under that subpath.
 
-- Rules are a pure reducer (`src/rules.js`): aim → flight → race (hit) or missed → stopp → next turn, then `over`. House rules (team size, beer size, who drinks, AI level) are settings parsed from localStorage by `parseSettings`.
+- Rules are a pure reducer (`src/rules.js`): aim → flight → race (hit) or missed → stopp → next turn, then `over`. House rules (team size, beer size, who drinks, Rückwurf, AI level) are settings parsed from localStorage by `parseSettings`, which ignores unknown keys.
+- **Rückwurf** (on by default) removes the first-mover advantage. When a team empties its last beer in its race, the race ends at once, `state.finisher` records that team, and the other team gets one throw with `turn.final` set, even if it threw first. A miss, or a hit followed by Stopp, ends the match with the finisher as the winner. If the losing team empties its own beers in that last race, the match is a draw (`winner: null`). With Rückwurf off, the first team to empty its beers wins at once.
+- The DRINK button and Space/Enter sips only exist in the `race` phase, for the hitting team. A sip at any other time does nothing.
 - Physics runs on a fixed 120 Hz step. A hit is decided when the bottle comes to rest tilted past a threshold.
 - On a hit, the throwing team fills its drink meter by button mashing while the other team's runner (Rapier kinematic character controller) stands the bottle back up, picks up the ball and crosses back behind its line: "Stopp".
 - v1 is hotseat local multiplayer plus an AI opponent, and a Training mode. Online play (lockstep for turns, rollback for the race window) comes later.
@@ -20,7 +22,7 @@ npm test               # vitest: rules reducer + headless Rapier throw/runner ph
 npm run build          # dist/, with a generated dist/sw.js
 npm run e2e            # needs a fresh build; serves dist/ under /flunkyball/ and plays the real game headless
 SHOTS=/some/dir npm run e2e   # also writes screenshots
-npx vitest run tests/rules.test.js -t Stopp   # a single test
+npx vitest run tests/rules.test.js -t Rückwurf   # a single test
 npm run icons          # redraw public/icons/*.png
 ```
 

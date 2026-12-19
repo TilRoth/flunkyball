@@ -57,8 +57,8 @@ describe('drinking', () => {
     expect(s.teams[0].beers[0]).toBeLessThan(1);
   });
 
-  it('emptying every beer of a team wins the match', () => {
-    const s = play(match({ teamSize: 1 }), { type: 'throw' }, { type: 'resolved', hit: true }, { type: 'sip', team: 0, n: pressesFor(0.5) });
+  it('without Rückwurf, emptying every beer of a team wins the match at once', () => {
+    const s = play(match({ teamSize: 1, rueckwurf: false }), { type: 'throw' }, { type: 'resolved', hit: true }, { type: 'sip', team: 0, n: pressesFor(0.5) });
     expect(s.phase).toBe('over');
     expect(s.winner).toBe(0);
     expect(s.events.map((e) => e.type)).toEqual(['finished', 'win']);
@@ -73,6 +73,63 @@ describe('drinking', () => {
     s = play(s, { type: 'throw' }, { type: 'resolved', hit: false }, { type: 'next' },
       { type: 'throw' }, { type: 'resolved', hit: false }, { type: 'next' });
     expect(s.turn).toMatchObject({ team: 0, player: 1 });
+  });
+});
+
+describe('Rückwurf', () => {
+  const hit = [{ type: 'throw' }, { type: 'resolved', hit: true }];
+  const miss = [{ type: 'throw' }, { type: 'resolved', hit: false }];
+  const empty = (team) => ({ type: 'sip', team, n: pressesFor(0.5) });
+  // Team 0 throws first, hits and empties its beer.
+  const team0Finishes = () => play(match({ teamSize: 1 }), ...hit, empty(0));
+
+  it('when the team that threw first empties its beers, the other team gets one last throw', () => {
+    const s = team0Finishes();
+    expect(s.phase).toBe('aim');
+    expect(s.finisher).toBe(0);
+    expect(s.winner).toBe(null);
+    expect(s.turn).toEqual({ team: 1, player: 0, final: true });
+    expect(s.events.map((e) => e.type)).toEqual(['finished', 'rueckwurf']);
+    expect(s.events[1].team).toBe(1);
+  });
+
+  it('the team that threw first gets the last throw when the other team finishes', () => {
+    const s = play(match({ teamSize: 1 }), ...miss, { type: 'next' }, ...hit, empty(1));
+    expect(s.finisher).toBe(1);
+    expect(s.turn).toEqual({ team: 0, player: 0, final: true });
+  });
+
+  it('a missed last throw loses', () => {
+    const s = play(team0Finishes(), ...miss);
+    expect(s.phase).toBe('over');
+    expect(s.winner).toBe(0);
+  });
+
+  it('a hit last throw races, and Stopp still loses', () => {
+    let s = play(team0Finishes(), ...hit, { type: 'sip', team: 1, n: 9 });
+    expect(s.phase).toBe('race');
+    expect(s.teams[1].beers[0]).toBeLessThan(1);
+    s = reduce(s, { type: 'stopp' });
+    expect(s.phase).toBe('over');
+    expect(s.winner).toBe(0);
+  });
+
+  it('emptying every beer in the last race is a draw', () => {
+    const s = play(team0Finishes(), ...hit, empty(1));
+    expect(s.phase).toBe('over');
+    expect(s.winner).toBe(null);
+    expect(s.events.map((e) => e.type)).toEqual(['finished', 'draw']);
+  });
+
+  it('a last throw goes to the next player who still has beer', () => {
+    // Thrower-only drinking: Blue's first player empties early, then Red empties both beers.
+    let s = play(match({ teamSize: 2, drinkers: 'thrower' }), ...hit, empty(0), { type: 'stopp' }, { type: 'next' },
+      ...hit, empty(1), { type: 'stopp' }, { type: 'next' }, ...miss, { type: 'next' });
+    expect(s.turn).toEqual({ team: 1, player: 1 });
+    s = play(s, ...hit, empty(1));
+    expect(s.teams[0].beers).toEqual([0, 1]);
+    expect(s.finisher).toBe(1);
+    expect(s.turn).toEqual({ team: 0, player: 1, final: true });
   });
 });
 
