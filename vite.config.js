@@ -25,4 +25,5 @@ export default defineConfig({
   base: './',
   build: { target: 'es2022', chunkSizeWarningLimit: 3000 },
   plugins: [serviceWorker()],
+  test: { exclude: ['**/node_modules/**', '.claude/**', 'prototypes/**'] },
 });
