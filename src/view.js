@@ -92,7 +92,7 @@ export function createView(canvas, overlay) {
       bottle.scale.setScalar(bottleScale);
     },
 
-    // Players stand in a row behind their line; teamSizes [n0, n1], 0 for nobody.
+    // Players stand in pairs either side of the throwing spot (x = 0) behind their line; teamSizes [n0, n1], 0 for nobody.
     setPeople(teamSizes) {
       for (const g of people.flat()) scene.remove(g);
       people = teamSizes.map((n, t) => Array.from({ length: n }, () => figure(TEAM_COLORS[t])));
@@ -102,7 +102,7 @@ export function createView(canvas, overlay) {
       people.forEach((team, t) => {
         const f = teamFrame(t, distance);
         team.forEach((g, i) => {
-          const p = toWorld(f, { x: (i - (team.length - 1) / 2) * 1.3, y: 0, z: 0.5 });
+          const p = toWorld(f, { x: (i % 2 ? 1 : -1) * (0.65 + 1.3 * Math.floor(i / 2)), y: 0, z: 0.5 });
           g.position.set(p.x, 0, p.z);
           g.rotation.y = t === 0 ? 0 : Math.PI;
           g.visible = true;
