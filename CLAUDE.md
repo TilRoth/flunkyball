@@ -14,6 +14,10 @@ A physics-based Flunkyball game, to ship as an installable PWA hosted as a stati
 - On a hit, the throwing team fills its drink meter by button mashing while the other team's runner (Rapier kinematic character controller) stands the bottle back up, picks up the ball and crosses back behind its line: "Stopp".
 - v1 is hotseat local multiplayer plus an AI opponent, and a Training mode. Online play (lockstep for turns, rollback for the race window) comes later.
 
+## Workflow
+
+Never work directly on `main`. Start every new piece of work (feature, fix, refactor, doc change) in its own git worktree on a new branch, using the `EnterWorktree` tool (worktrees live under the git-ignored `.claude/worktrees/`). A worktree has no `node_modules`, so run `npm install` there before testing or building. Leave the branch for the user to review; merge into `main` or open a PR only when asked.
+
 ## Commands
 
 ```sh
